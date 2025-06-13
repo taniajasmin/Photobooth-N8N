@@ -1,0 +1,153 @@
+{
+  "name": "AI Photobooth Workflow",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Receive Photo",
+      "type": "n8n-nodes-base.webhook",
+      "position": [0, 1000],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "photobooth"
+      }
+    },
+    {
+      "id": "2",
+      "name": "Apply Filter",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [300, 1000],
+      "parameters": {
+        "url": "https://api.cloudinary.com/v1_1/your-cloud-name/image/upload",
+        "method": "POST",
+        "bodyParameters": {
+          "multipart-form-data": [
+            {
+              "name": "file",
+              "value": "={{$node[\"Receive Photo\"].json[\"image\"]}}"
+            },
+            {
+              "name": "upload_preset",
+              "value": "your-upload-preset"
+            },
+            {
+              "name": "transformation",
+              "value": "={{$node[\"Receive Photo\"].json[\"filter\"] === 'vintage' ? 'e_sepia' : $node[\"Receive Photo\"].json[\"filter\"] === 'cartoon' ? 'e_cartoonify' : 'e_assistive_background_removal,l_sticker'}}"
+            }
+          ]
+        },
+        "authentication": "basicAuth",
+        "nodeCredentialType": "basicAuth",
+        "credentials": {
+          "basicAuthUser": "your-api-key",
+          "basicAuthPassword": "your-api-secret"
+        }
+      }
+    },
+    {
+      "id": "3",
+      "name": "Save to Google Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "position": [600, 1000],
+      "parameters": {
+        "operation": "upload",
+        "fileBinary": false,
+        "fileContent": "={{$node[\"Apply Filter\"].json[\"secure_url\"]}}",
+        "options": {
+          "fileName": "photobooth_{{ $now.format('YYYY-MM-DD_HH-mm-ss') }}.jpg"
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": "your-google-drive-credentials"
+      }
+    },
+    {
+      "id": "4",
+      "name": "Commit to GitHub",
+      "type": "n8n-nodes-base.github",
+      "position": [900, 1000],
+      "parameters": {
+        "operation": "create",
+        "owner": "your-username",
+        "repository": "photobooth",
+        "filePath": "photos/{{ $now.format('YYYY-MM-DD_HH-mm-ss') }}.jpg",
+        "content": "={{$node[\"Apply Filter\"].json[\"secure_url\"]}}",
+        "commitMessage": "New photobooth photo"
+      },
+      "credentials": {
+        "githubApi": "your-github-token"
+      }
+    },
+    {
+      "id": "5",
+      "name": "Send to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "position": [1200, 1000],
+      "parameters": {
+        "operation": "sendPhoto",
+        "chatId": "your-chat-id",
+        "photoUrl": "={{$node[\"Apply Filter\"].json[\"secure_url\"]}}",
+        "caption": "New photobooth pic! 🎉"
+      },
+      "credentials": {
+        "telegramApi": "your-telegram-bot-token"
+      }
+    },
+    {
+      "id": "6",
+      "name": "Create Short Link",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [1500, 1000],
+      "parameters": {
+        "url": "https://api-ssl.bitly.com/v4/shorten",
+        "method": "POST",
+        "jsonParameters": true,
+        "body": {
+          "long_url": "={{$node[\"Apply Filter\"].json[\"secure_url\"]}}"
+        },
+        "headers": {
+          "Authorization": "Bearer your-bitly-token",
+          "Content-Type": "application/json"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Receive Photo": {
+      "main": [
+        [
+          {
+            "node": "Apply Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Filter": {
+      "main": [
+        [
+          {
+            "node": "Save to Google Drive",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Commit to GitHub",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send to Telegram",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Create Short Link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

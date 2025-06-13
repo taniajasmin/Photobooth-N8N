@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fun AI Photobooth</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; background: #f0f0f0; }
+        #video, #canvas { display: none; }
+        #photoPreview { max-width: 100%; height: auto; margin: 10px; }
+        button, select, input { margin: 10px; padding: 10px; font-size: 16px; }
+        #filterSelect { width: 200px; }
+    </style>
+</head>
+<body>
+    <h1>Fun AI Photobooth 📸</h1>
+    <p>Say "CHEESE" to take a photo or upload one!</p>
+    <video id="video" autoplay></video>
+    <canvas id="canvas"></canvas>
+    <div>
+        <select id="filterSelect">
+            <option value="vintage">Vintage Polaroid</option>
+            <option value="cartoon">Cartoon Effect</option>
+            <option value="sticker">Add Stickers</option>
+        </select>
+        <button id="captureBtn">Take Photo</button>
+        <input type="file" id="uploadInput" accept="image/*">
+    </div>
+    <img id="photoPreview" src="" alt="Your Photo">
+    <script>
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const captureBtn = document.getElementById('captureBtn');
+        const uploadInput = document.getElementById('uploadInput');
+        const photoPreview = document.getElementById('photoPreview');
+        const filterSelect = document.getElementById('filterSelect');
+
+        // Webcam setup
+        navigator.mediaDevices.getUserMedia({ video: true })
+            .then(stream => { video.srcObject = stream; })
+            .catch(err => console.error('Webcam error:', err));
+
+        // Capture photo
+        captureBtn.addEventListener('click', () => {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+            sendPhoto(canvas.toDataURL('image/png'));
+        });
+
+        // Upload photo
+        uploadInput.addEventListener('change', () => {
+            const file = uploadInput.files[0];
+            const reader = new FileReader();
+            reader.onload = () => sendPhoto(reader.result);
+            reader.readAsDataURL(file);
+        });
+
+        // Send photo to n8n
+        function sendPhoto(dataUrl) {
+            photoPreview.src = dataUrl;
+            fetch('YOUR_N8N_WEBHOOK_URL', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image: dataUrl, filter: filterSelect.value })
+            })
+            .then(res => res.json())
+            .then(data => alert('Photo processed! Check Telegram or GitHub.'))
+            .catch(err => console.error('Error:', err));
+        }
+
+        // Voice command setup
+        const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+        recognition.onresult = (event) => {
+            if (event.results[0][0].transcript.toLowerCase().includes('cheese')) {
+                captureBtn.click();
+            }
+        };
+        recognition.start();
+        recognition.onend = () => recognition.start();
+    </script>
+</body>
+</html>
